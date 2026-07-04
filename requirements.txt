@@ -1,0 +1,8 @@
+# Core
+Pillow>=10.0.0
+
+# Optional: enhanced PDF validation
+# pypdf>=3.0.0
+
+# Optional: enhanced 7z support
+# py7zr>=0.20.0
