@@ -61,6 +61,13 @@ Options:
   --extensions, -e LIST   Comma-separated extensions to scan
   --verbose, -v           Enable debug logging
   --config, -c PATH       Load config from JSON file
+
+Corrupted File Management:
+  --no-corrupted-list     Disable automatic corrupted_files.txt generation
+  --move-corrupted DEST   Move corrupted files to DEST (preserves structure)
+  --copy-corrupted DEST   Copy corrupted files to DEST (preserves structure)
+  --delete-corrupted      Delete corrupted files (requires confirmation)
+  --quarantine            Move corrupted to .Quarantine in output directory
 ```
 
 ## Examples
@@ -80,6 +87,15 @@ python main.py ./data -o /tmp/scan_results
 
 # Scan a single file
 python main.py important.pdf
+
+# Move corrupted files to recovery folder
+python main.py "E:\Pouya SD" --move-corrupted "E:\Recovered"
+
+# Quarantine corrupted files
+python main.py "E:\Pouya SD" --quarantine
+
+# Delete corrupted files (with confirmation prompt)
+python main.py "E:\Pouya SD" --delete-corrupted
 ```
 
 ## Supported Formats
@@ -139,6 +155,8 @@ After scanning, the output folder contains:
 - **report.csv** - Full results in CSV format (Path, Type, Size, Status, Error, Details, Duration, Hash)
 - **report.json** - Full results in JSON format
 - **summary.txt** - Human-readable summary with statistics
+- **corrupted_files.txt** - One corrupted file path per line (sorted, deduplicated)
+- **corrupted_actions.log** - Log of move/copy/delete/quarantine operations
 - **scan.log** - Detailed log with timestamps and errors
 - **scan_progress.json** - Resume state for interrupted scans
 
