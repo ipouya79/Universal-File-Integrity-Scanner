@@ -83,6 +83,11 @@ Examples:
         help="Enable verbose/debug logging",
     )
     parser.add_argument(
+        "--no-corrupted-list",
+        action="store_true",
+        help="Disable automatic generation of corrupted_files.txt",
+    )
+    parser.add_argument(
         "--config", "-c",
         type=str,
         default="",
@@ -122,6 +127,9 @@ def build_config(args: argparse.Namespace) -> ScannerConfig:
 
     if args.verbose:
         config.log_level = LogLevel.DEBUG
+
+    if args.no_corrupted_list:
+        config.generate_corrupted_list = False
 
     return config
 
