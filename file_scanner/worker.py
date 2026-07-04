@@ -76,6 +76,7 @@ class ScanOrchestrator:
         self.config = config
         self._logger = get_logger("orchestrator")
         self._stop_event = threading.Event()
+        self._report: ReportGenerator | None = None
 
     def run(self) -> ScanStats:
         """Execute the full scan pipeline."""
@@ -88,6 +89,7 @@ class ScanOrchestrator:
         worker = ScanWorker(config, registry, hasher)
         resume = ResumeState(config)
         report = ReportGenerator(config)
+        self._report = report
 
         # Discover files
         discovery = FileDiscovery(config)
@@ -215,6 +217,12 @@ class ScanOrchestrator:
         # Clear processed futures
         futures.clear()
         return batch
+
+    def get_corrupted_paths(self) -> list[str]:
+        """Return list of corrupted file paths from the last scan."""
+        if hasattr(self, "_report") and self._report is not None:
+            return sorted(self._report.get_corrupted_paths())
+        return []
 
     def stop(self) -> None:
         """Signal the scanner to stop."""

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from file_scanner.config import HashMode, LogLevel, ScannerConfig
+from file_scanner.file_operations import CorruptedFileOperations
 from file_scanner.logger import setup_logger
 from file_scanner.worker import ScanOrchestrator
 
@@ -88,6 +89,30 @@ Examples:
         help="Disable automatic generation of corrupted_files.txt",
     )
     parser.add_argument(
+        "--move-corrupted",
+        type=str,
+        default="",
+        metavar="DEST",
+        help="Move corrupted files to DEST preserving directory structure",
+    )
+    parser.add_argument(
+        "--copy-corrupted",
+        type=str,
+        default="",
+        metavar="DEST",
+        help="Copy corrupted files to DEST preserving directory structure",
+    )
+    parser.add_argument(
+        "--delete-corrupted",
+        action="store_true",
+        help="Delete corrupted files (requires confirmation)",
+    )
+    parser.add_argument(
+        "--quarantine",
+        action="store_true",
+        help="Move corrupted files into .Quarantine folder in output directory",
+    )
+    parser.add_argument(
         "--config", "-c",
         type=str,
         default="",
@@ -131,6 +156,11 @@ def build_config(args: argparse.Namespace) -> ScannerConfig:
     if args.no_corrupted_list:
         config.generate_corrupted_list = False
 
+    config.move_corrupted = args.move_corrupted
+    config.copy_corrupted = args.copy_corrupted
+    config.delete_corrupted = args.delete_corrupted
+    config.quarantine = args.quarantine
+
     return config
 
 
@@ -170,6 +200,26 @@ def main() -> int:
 
     # Run scan
     stats = orchestrator.run()
+
+    # Execute corrupted file operations if requested
+    corrupted_paths = orchestrator.get_corrupted_paths()
+    if corrupted_paths and (
+        config.move_corrupted or config.copy_corrupted
+        or config.delete_corrupted or config.quarantine
+    ):
+        ops = CorruptedFileOperations(config)
+
+        if config.move_corrupted:
+            ops.move_files(corrupted_paths, config.move_corrupted)
+
+        if config.copy_corrupted:
+            ops.copy_files(corrupted_paths, config.copy_corrupted)
+
+        if config.quarantine:
+            ops.quarantine_files(corrupted_paths)
+
+        if config.delete_corrupted:
+            ops.delete_files(corrupted_paths)
 
     # Return exit code
     if stats.corrupted > 0 or stats.unknown_error > 0:
