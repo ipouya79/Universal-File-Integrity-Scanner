@@ -55,6 +55,17 @@ class ScannerConfig:
     resume_file: str = "scan_progress.json"
     resume: bool = True
 
+    # Corrupted files list
+    generate_corrupted_list: bool = True
+    corrupted_list_file: str = "corrupted_files.txt"
+
+    # Corrupted file operations
+    move_corrupted: str = ""  # destination path
+    copy_corrupted: str = ""  # destination path
+    delete_corrupted: bool = False
+    quarantine: bool = False
+    actions_log_file: str = "corrupted_actions.log"
+
     # Performance
     max_open_files: int = 256
     dir_walk_timeout: float = 60.0  # seconds for directory listing

@@ -1,4 +1,4 @@
-"""Report generation (CSV, JSON, summary)."""
+"""Report generation (CSV, JSON, summary, corrupted files list)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,22 @@ import csv
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from file_scanner.config import ScannerConfig
 from file_scanner.logger import get_logger
 from file_scanner.progress import ScanStats
+
+
+# Statuses considered "corrupted" for the corrupted files list
+CORRUPTED_STATUSES = frozenset({
+    "Corrupted",
+    "Unreadable",
+    "Partially Readable",
+    "Decode Error",
+    "CRC Error",
+    "Integrity Check Failed",
+})
 
 
 @dataclass
@@ -25,9 +36,14 @@ class FileResult:
     duration: float = 0.0
     hash_value: str = ""
 
+    @property
+    def is_corrupted(self) -> bool:
+        """Check if this file's status indicates corruption."""
+        return self.status in CORRUPTED_STATUSES
+
 
 class ReportGenerator:
-    """Generates CSV, JSON, and summary reports from scan results."""
+    """Generates CSV, JSON, summary, and corrupted files list from scan results."""
 
     def __init__(self, config: ScannerConfig) -> None:
         self.config = config
@@ -49,7 +65,13 @@ class ReportGenerator:
         self._generate_csv()
         self._generate_json()
         self._generate_summary(stats)
+        if self.config.generate_corrupted_list:
+            self._generate_corrupted_list()
         self._logger.info("Reports generated in %s", self._output_dir)
+
+    def get_corrupted_paths(self) -> Set[str]:
+        """Get all corrupted file paths from current results."""
+        return {r.path for r in self._results if r.is_corrupted}
 
     def _generate_csv(self) -> None:
         """Generate CSV report."""
@@ -85,6 +107,41 @@ class ReportGenerator:
             self._logger.info("JSON report: %s", json_path)
         except OSError as e:
             self._logger.error("Failed to write JSON: %s", e)
+
+    def _generate_corrupted_list(self) -> None:
+        """Generate corrupted_files.txt with resume support (no duplicates)."""
+        list_path = self._output_dir / self.config.corrupted_list_file
+        try:
+            # Load existing entries from previous runs
+            existing: Set[str] = set()
+            if list_path.exists():
+                existing = {
+                    line.strip()
+                    for line in list_path.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                }
+
+            # Add newly discovered corrupted files
+            new_corrupted = {r.path for r in self._results if r.is_corrupted}
+            all_corrupted = sorted(existing | new_corrupted)
+
+            list_path.write_text(
+                "\n".join(all_corrupted) + ("\n" if all_corrupted else ""),
+                encoding="utf-8",
+            )
+
+            added = len(all_corrupted) - len(existing)
+            if added > 0:
+                self._logger.info(
+                    "Corrupted files list: %s (%d new, %d total)",
+                    list_path, added, len(all_corrupted),
+                )
+            else:
+                self._logger.info(
+                    "Corrupted files list: %s (%d entries)", list_path, len(all_corrupted)
+                )
+        except OSError as e:
+            self._logger.error("Failed to write corrupted files list: %s", e)
 
     def _generate_summary(self, stats: ScanStats) -> None:
         """Generate human-readable summary."""
